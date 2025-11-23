@@ -1,0 +1,107 @@
+version: '3.8'
+
+services:
+  # Ollama Service - LLM Backend
+  ollama:
+    image: ollama/ollama:latest
+    container_name: rag_ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ../data/ollama:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      # Increase timeout for large model operations
+      - OLLAMA_MAX_LOADED_MODELS=2
+      - OLLAMA_NUM_PARALLEL=2
+    networks:
+      - rag_network
+    # Uncomment if using NVIDIA GPU
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Open WebUI Service - Frontend Interface
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: rag_open_webui
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+    volumes:
+      - ../data/openwebui:/app/backend/data
+      - ../config/openwebui:/app/backend/config:ro
+    environment:
+      # Ollama Configuration
+      - OLLAMA_BASE_URL=http://ollama:11434
+
+      # Authentication
+      - ENABLE_SIGNUP=true
+      - DEFAULT_USER_ROLE=pending  # Require admin approval for new users
+
+      # RAG Configuration
+      - RAG_EMBEDDING_MODEL=nomic-embed-text
+      - RAG_EMBEDDING_MODEL_AUTO_UPDATE=true
+      - RAG_RERANKING_MODEL=""  # Optional: can add reranking model
+      - CHUNK_SIZE=500
+      - CHUNK_OVERLAP=50
+      - RAG_TOP_K=5  # Number of chunks to retrieve
+
+      # PDF and Document Processing
+      - PDF_EXTRACT_IMAGES=false
+      - ENABLE_RAG_WEB_SEARCH=false  # Disable web search for on-premises only
+
+      # Model Configuration
+      - DEFAULT_MODELS=qwen2.5:latest
+      - DEFAULT_PROMPT_SUGGESTIONS='[{"title": "文件查詢", "content": "請根據知識庫文件回答以下問題："}, {"title": "政策說明", "content": "請說明公司關於...的政策"}, {"title": "技術文件", "content": "請解釋技術文件中關於...的部分"}]'
+
+      # UI Customization
+      - WEBUI_NAME=公司 AI 知識助手
+      - WEBUI_URL=http://192.168.1.100:3000
+
+      # Security
+      - WEBUI_SECRET_KEY=${WEBUI_SECRET_KEY:-change-this-to-random-string}
+      - SAFE_MODE=true  # Enable safe mode for production
+
+      # Database
+      - DATABASE_URL=sqlite:////app/backend/data/webui.db
+
+      # Logging
+      - LOG_LEVEL=INFO
+
+      # Language
+      - DEFAULT_LOCALE=zh-TW
+
+    depends_on:
+      ollama:
+        condition: service_healthy
+    networks:
+      - rag_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+networks:
+  rag_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+
+volumes:
+  ollama_data:
+  openwebui_data:

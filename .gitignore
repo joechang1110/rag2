@@ -1,0 +1,59 @@
+# RAG AI Knowledge Assistant - Git Ignore File
+
+# Environment variables (contains secrets)
+.env
+
+# Data directories (too large and contains user data)
+data/ollama/*
+data/openwebui/*
+data/backups/*
+
+# But keep directory structure
+!data/ollama/.gitkeep
+!data/openwebui/.gitkeep
+!data/backups/.gitkeep
+
+# Logs
+logs/*.log
+*.log
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+ENV/
+
+# Docker
+.docker/
+
+# Temporary files
+*.tmp
+*.temp
+tmp/
+temp/
+
+# Backup files
+*.bak
+*.backup
+
+# System files
+.fuse_hidden*
